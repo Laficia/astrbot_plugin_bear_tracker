@@ -9,8 +9,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from astrbot_plugin_hunhuan_forward.core import ForwardEngine, Rule
+sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+from astrbot_plugin_bear_tracker.components.hunhuan_forward.core import ForwardEngine, Rule
 
 with patch.dict(
     sys.modules,
@@ -20,7 +20,7 @@ with patch.dict(
         "astrbot.api.web": types.SimpleNamespace(request=None),
     },
 ):
-    web = importlib.import_module("astrbot_plugin_hunhuan_forward.webui")
+    web = importlib.import_module("astrbot_plugin_bear_tracker.components.hunhuan_forward.webui")
 
 PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a6koAAAAASUVORK5CYII="
 

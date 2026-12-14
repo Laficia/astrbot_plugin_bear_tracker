@@ -114,10 +114,10 @@
         "hint": "与原库默认一致。负数按 0 处理。保存配置后重载插件。"
       },
       "rules": {
-        "description": "原 HunHuan 自动规则存档（合并版不执行）",
+        "description": "群发规则配置（不自动执行）",
         "type": "template_list",
         "default": [],
-        "hint": "自动转发已统一由魔法水桶管理；此处仅保留原配置。",
+        "hint": "自动转发请在魔法水桶的转发规则中设置。",
         "templates": {
           "forward": {
             "name": "群转发规则",

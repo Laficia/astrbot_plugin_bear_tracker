@@ -4,6 +4,7 @@ import copy
 import hashlib
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, patch
@@ -34,15 +35,25 @@ class ConfigTests(unittest.TestCase):
             ComponentConfig(root,'magic_bucket',{}).save_config({'enabled': True})
         self.assertFalse(root['magic_bucket']['enabled'])
 
-    def test_all_engine_modules_and_assets_are_exact_copies(self):
-        manifest = json.loads((ROOT/'components/source_manifest.json').read_text('utf8'))
-        for component, spec in manifest.items():
-            for name, digest in spec['sha256'].items():
-                if name in ('profile.json','README.md'):continue
-                path = ROOT/'components'/component/name
-                if name in ('main.py','webui.py'):
-                    path = path.with_name('original_'+path.name+'.txt')
-                self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), digest, name)
+    def test_component_files_match_checksums(self):
+        checksums = json.loads((ROOT/'tests/component_checksums.json').read_text('utf8'))
+        root = ROOT/'components'
+        files = {p.relative_to(root).as_posix(): p for p in root.rglob('*')
+                 if p.is_file() and p.suffix in {'.py', '.json', '.html', '.png', '.webp', '.txt', '.md', '.yaml'}
+                 and 'tests' not in p.relative_to(root).parts}
+        self.assertEqual(set(files), set(checksums))
+        for name, path in files.items():
+            data = path.read_bytes()
+            if path.suffix not in {'.png', '.webp'}:
+                data = data.replace(b'\r\n', b'\n')
+            self.assertEqual(hashlib.sha256(data).hexdigest(), checksums[name], name)
+
+    def test_custom_map_count_uses_configured_directory(self):
+        with TemporaryDirectory() as folder:
+            self.assertEqual(magic_web.map_count(folder), 0)
+            (Path(folder)/'test.png').touch()
+            (Path(folder)/'not_a_file.png').mkdir()
+            self.assertEqual(magic_web.map_count(folder), 1)
 
     def test_views_keep_owner_auth_and_share_one_document(self):
         panels = (ROOT/'views/console/panels.js').read_text('utf8')
@@ -71,6 +82,18 @@ class HostTests(unittest.IsolatedAsyncioTestCase):
         self.plugin = SimpleNamespace(config=self.config,context=self.context)
         self.merged = MergedComponents(self.plugin)
         self.addAsyncCleanup(self.merged.close)
+
+    async def test_console_reports_package_version_and_maps(self):
+        version = next(line.split(':', 1)[1].strip()
+                       for line in (ROOT/'metadata.yaml').read_text('utf8').splitlines()
+                       if line.startswith('version:'))
+        self.assertIn(f'"{version}")', (ROOT/'main.py').read_text('utf8'))
+        self.assertIn(f'S RANK · {version}', (ROOT/'views/console/index.html').read_text('utf8'))
+        result = await self.routes['/astrbot_plugin_bear_tracker/webui/magic_bucket/status']()
+        self.assertEqual(result['data']['version'], version)
+        assets = ROOT/'components/magic_bucket/assets/map_images_webp/manifest.json'
+        self.assertEqual(result['data']['map_count'], len(json.loads(assets.read_text('utf8'))))
+        self.api_call.assert_not_awaited()
 
     async def test_only_magic_receives_group_events_and_hunhuan_never_automatically_forwards(self):
         self.merged.magic.on_group = AsyncMock()

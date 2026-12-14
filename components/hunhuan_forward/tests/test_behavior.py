@@ -9,8 +9,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from astrbot_plugin_hunhuan_forward.core import ForwardEngine, OneBotTransport, Rule
+sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+from astrbot_plugin_bear_tracker.components.hunhuan_forward.core import ForwardEngine, OneBotTransport, Rule
 
 
 def config(**updates):
@@ -187,7 +187,7 @@ class BehaviorTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_collision_and_close(self):
         with patch(
-            "astrbot_plugin_hunhuan_forward.core.secrets.token_hex",
+            "astrbot_plugin_bear_tracker.components.hunhuan_forward.core.secrets.token_hex",
             side_effect=["1234abcd", "1234abcd", "5678abcd"],
         ):
             first = self.engine.remember(self.scope, ["1"])
@@ -278,13 +278,7 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
             EventMessageType=types.SimpleNamespace(GROUP_MESSAGE=1),
             event_message_type=lambda *a, **k: lambda f: f,
         )
-        stars.Context = object
-        stars.Star = type(
-            "Star",
-            (),
-            {"__init__": lambda self, context: setattr(self, "context", context)},
-        )
-        stars.register = lambda *args: lambda cls: cls
+        stars.Context = stars.StarTools = object
         with patch.dict(
             sys.modules,
             {
@@ -295,7 +289,7 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
                 "astrbot.api.web": types.SimpleNamespace(request=None),
             },
         ):
-            module = importlib.import_module("astrbot_plugin_hunhuan_forward.main")
+            module = importlib.import_module("astrbot_plugin_bear_tracker.components.hunhuan_forward.main")
             plugin = module.HunHuanForwardPlugin(
                 types.SimpleNamespace(register_web_api=lambda *a: None), config()
             )

@@ -48,7 +48,7 @@ class ForwardBotPlugin:
             self.config.setdefault(key, value)
 
     name = "ForwardBotPlugin"
-    version = "0.11.7"
+    version = "2.11.2"
     author = "KirisameVanilla"
     recall_ttl = 120
     recall_command = re.compile(r"撤回\s*([0-9a-fA-F]{8})")

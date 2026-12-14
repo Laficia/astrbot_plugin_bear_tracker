@@ -1,1 +1,1 @@
-"""Preserved component implementations; see MERGE.md."""
+"""Group forwarding and manual dispatch components."""

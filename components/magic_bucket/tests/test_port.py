@@ -8,11 +8,14 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from astrbot_plugin_magic_bucket.adapter import Event, OneBotAPI, load_config
-from astrbot_plugin_magic_bucket.engine import ForwardBotPlugin, MissingForwardMessageID
-from astrbot_plugin_magic_bucket.hunt_alerts import HuntAlerts, write_json
-from astrbot_plugin_magic_bucket.spawn_watch import SpawnWatcher
+sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+from astrbot_plugin_bear_tracker.components.magic_bucket.adapter import Event, OneBotAPI, load_config
+from astrbot_plugin_bear_tracker.components.magic_bucket.engine import ForwardBotPlugin, MissingForwardMessageID
+from astrbot_plugin_bear_tracker.components.magic_bucket.hunt_alerts import HuntAlerts, write_json
+from astrbot_plugin_bear_tracker.components.magic_bucket.spawn_watch import SpawnWatcher
+
+
+TEST_PROFILE = Path(__file__).resolve().parents[3] / "tests" / "fixture_profile.json"
 
 
 class Bot:
@@ -32,11 +35,11 @@ class Bot:
         return {} if self.missing else {'message_id':1000+len(self.calls)}
 
 
-def astr_event(bot, text, group=245422536, images=()):
-    raw = {'self_id':3923833280, 'user_id':123, 'group_id':group, 'message_id':42,
+def astr_event(bot, text, group=10000, images=()):
+    raw = {'self_id':90000, 'user_id':123, 'group_id':group, 'message_id':42,
            'message':[{'type':'text','data':{'text':text}}] + list(images)}
     return SimpleNamespace(bot=bot, get_group_id=lambda:str(group), get_sender_id=lambda:'123',
-        message_obj=SimpleNamespace(raw_message=raw, self_id='3923833280', message_id='42'))
+        message_obj=SimpleNamespace(raw_message=raw, self_id='90000', message_id='42'))
 
 
 class PortTests(unittest.IsolatedAsyncioTestCase):
@@ -45,19 +48,19 @@ class PortTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(self.tmp.cleanup)
         self.bot = Bot()
         self.api = OneBotAPI(self.bot)
-        self.cfg = load_config({'send_interval_ms':0}, Path(self.tmp.name))
+        self.cfg = load_config({'send_interval_ms':0, 'overrides_json':TEST_PROFILE.read_text('utf8')}, Path(self.tmp.name))
         self.cfg['leak_fill']['enabled'] = False
         self.cfg['spawn_watch']['enabled'] = False
         self.engine = ForwardBotPlugin(self.cfg, self.api)
         await self.engine.on_load()
         self.addAsyncCleanup(self.engine.on_close)
 
-    async def send(self, text, group=245422536, images=()):
+    async def send(self, text, group=10000, images=()):
         event = Event(astr_event(self.bot, text, group, images), self.api)
         await self.engine.onGroupMessageReceived(event)
         return event
 
-    def sent(self, group=136293623):
+    def sent(self, group=10001):
         return [args['message'] for action,args in self.bot.calls if action=='send_group_msg' and args['group_id']==group]
 
     async def test_profile_and_maps(self):
@@ -95,9 +98,9 @@ class PortTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.bot.calls)
 
     async def test_recall_scope_and_partial_retry(self):
-        code = self.engine._cache_forwarded('245422536',['1','2'])
+        code = self.engine._cache_forwarded('10000',['1','2'])
         self.bot.delete_failure='2'
-        await self.send('撤回'+code,group=136293623)
+        await self.send('撤回'+code,group=10001)
         self.assertFalse(any(a=='delete_msg' for a,_ in self.bot.calls))
         await self.send('撤回'+code)
         self.assertEqual(self.engine._recall_cache[code].message_ids,['2'])
@@ -108,12 +111,12 @@ class PortTests(unittest.IsolatedAsyncioTestCase):
     async def test_no_duplicate_on_missing_receipt(self):
         self.bot.missing=True
         with self.assertRaises(MissingForwardMessageID):
-            await self.engine.safe_send_combined(136293623,'text',None,['https://example.com/a.png'],'test')
+            await self.engine.safe_send_combined(10001,'text',None,['https://example.com/a.png'],'test')
         self.assertEqual(len(self.sent()),1)
 
     async def test_array_forward_preserves_segments(self):
         self.bot.original += [{'type':'at','data':{'qq':'123'}}]
-        await self.engine.safe_forward_message(136293623,'42','test')
+        await self.engine.safe_forward_message(10001,'42','test')
         self.assertEqual(self.sent()[0], self.bot.original)
 
     async def test_map_only_for_enabled_rule(self):
@@ -134,7 +137,7 @@ class PortTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('17.6',text)
         self.assertNotIn('14.9',text)
         code=next(iter(self.engine._recall_cache))
-        await self.send('撤回'+code,group=136293623)
+        await self.send('撤回'+code,group=10001)
         self.assertNotIn(code,self.engine._recall_cache)
 
     async def test_leak_fill_and_shutdown(self):
@@ -185,9 +188,9 @@ class PortTests(unittest.IsolatedAsyncioTestCase):
                 await self.api.send_group_msg(1,[])
 
     async def test_onebot_routes_to_origin_account(self):
-        api=OneBotAPI(self.bot,'3923833280')
+        api=OneBotAPI(self.bot,'90000')
         await api.send_group_msg(123,[])
-        self.assertEqual(self.bot.calls[-1][1]['self_id'],'3923833280')
+        self.assertEqual(self.bot.calls[-1][1]['self_id'],'90000')
 
 
 if __name__=='__main__':

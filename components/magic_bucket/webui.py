@@ -18,6 +18,15 @@ PREFIX = '/astrbot_plugin_magic_bucket/webui/'
 ROOT = Path(__file__).parent
 
 
+def map_count(configured):
+    directory = (ROOT / configured).resolve()
+    manifest = ROOT / 'assets/map_images_webp/manifest.json'
+    if directory == (ROOT / 'assets/map_images').resolve() and manifest.is_file():
+        # The installation archive ships WebP maps, decoded on first use.
+        return len(json.loads(manifest.read_text('utf8')))
+    return sum(1 for path in directory.glob('*.png') if path.is_file())
+
+
 def effective(settings):
     return load_config(settings, StarTools.get_data_dir('astrbot_plugin_magic_bucket'))
 
@@ -125,11 +134,11 @@ class MagicWebUI:
             'automation_platform_id':getattr(p.settings,'platform_id',''),
             'within_broadcast_window':delivery_allowed(p.context.owner.config) if getattr(p.context,'owner',None) else True,
             'profile':raw,'s_hunt_names':canonical_hunts(raw),'s_hunt_alias_source':common_alias_catalog()['source'],
-            'platforms':platforms,'version':'1.1.0','received':p.received,
+            'platforms':platforms,'version':ForwardBotPlugin.version,'received':p.received,
             'last_received':p.last_received,'last_error':p.last_error,'engines':len(p.engines),
             'pending':sum(len(e._leak_tasks) for e in p.engines.values()),
             'recalls':sum(len(e._recall_cache) for e in p.engines.values()),
-            'map_count':len(list(Path(profile['map_images']['dir']).glob('*.png')))}}
+            'map_count':map_count(raw['map_images']['dir'])}}
 
     async def settings(self):
         body=await request.json(default={})

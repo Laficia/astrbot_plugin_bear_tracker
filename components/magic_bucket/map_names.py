@@ -6,8 +6,7 @@
     中森  -> 黑衣森林中央林区
     北萨  -> 北萨纳兰
 
-别名映射写在插件配置的 ``map_names.aliases`` 里（旧配置 ``map_images.aliases``
-也会被读取，两者合并后一起生效）。
+地图简称由 map_names.aliases 和 map_images.aliases 两处配置合并生效。
 """
 
 from __future__ import annotations
